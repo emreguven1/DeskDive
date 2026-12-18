@@ -2,6 +2,8 @@ name: Windows build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [windows-launch-app-fix]
 
 permissions:
   contents: read
