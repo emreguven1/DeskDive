@@ -83,13 +83,26 @@ fn launcher(intent: &str, target: &str) -> Result<Command, ControlError> {
             command.env("DESKDIVE_FOCUS", target)
                 .args(["-NoProfile", "-NonInteractive", "-Command",
                     "if (!(New-Object -ComObject WScript.Shell).AppActivate($env:DESKDIVE_FOCUS)) { exit 1 }"]);
+        } else if intent == "launch_app" {
+            // A bare name such as "notepad" is not an AppUserModelID, so
+            // shell:AppsFolder\<name> made Explorer fall back to Documents.
+            // Try the name as a program first (App Paths covers chrome, msedge,
+            // notepad), then match a Start menu entry by display name.
+            command = Command::new("powershell.exe");
+            command.env("DESKDIVE_APP", target).args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "$n = $env:DESKDIVE_APP; \
+                 try { Start-Process -FilePath $n -ErrorAction Stop; exit 0 } catch {}; \
+                 $a = Get-StartApps | Where-Object { $_.Name -eq $n } | Select-Object -First 1; \
+                 if (-not $a) { $a = Get-StartApps | Where-Object { $_.Name.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1 }; \
+                 if ($a) { Start-Process -FilePath ('shell:AppsFolder\\' + $a.AppID); exit 0 }; \
+                 exit 1",
+            ]);
         } else {
             command = Command::new("explorer.exe");
-            if intent == "launch_app" {
-                command.arg(format!("shell:AppsFolder\\{target}"));
-            } else {
-                command.arg(target);
-            }
+            command.arg(target);
         }
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]

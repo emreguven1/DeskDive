@@ -1,0 +1,30 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binary
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Test native control
+        run: cargo test --release --locked --target x86_64-pc-windows-msvc control::native
+      - name: Hash
+        shell: pwsh
+        run: (Get-FileHash target/x86_64-pc-windows-msvc/release/deskdive.exe -Algorithm SHA256).Hash | Out-File SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deskdive-windows
+          path: |
+            target/x86_64-pc-windows-msvc/release/deskdive.exe
+            SHA256.txt
